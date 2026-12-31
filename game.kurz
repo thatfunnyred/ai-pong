@@ -6,6 +6,7 @@ WIDTH := 200
 window := open_window("AI-PONG", WIDTH, HEIGHT, scale = 2)
 
 model Pong(x: float, y: float, velocityX: float, velocityY: float)
+model AIOffset(up: float, down: float)
 
 pong := Pong(WIDTH/2, HEIGHT/2, 100, 0)
 
@@ -15,6 +16,8 @@ l2 := 100
 moveSpeed := 150
 l1Speed := 0
 l2Speed := 0
+
+randomAIOffset := AIOffset(0, 0)
 
 gameEnded := 0
 
@@ -30,10 +33,10 @@ while window.next():
             l1Speed = 1
             l1 = min(HEIGHT - 25, l1 + moveSpeed * deltaTime)
             
-        if window.is_held("up"): 
+        if pong.y < l2 + 25 - (randomAIOffset.up): 
             l2Speed = -1
             l2 = max(0, l2 - moveSpeed * deltaTime)
-        if window.is_held("down"):
+        if pong.y > l2 + (randomAIOffset.down):
             l2Speed = 1
             l2 = min(HEIGHT - 25, l2 + moveSpeed * deltaTime)
 
@@ -47,15 +50,17 @@ while window.next():
             if l2 - 3 <= pong.y and l2 + 28 >= pong.y: 
                 pong.velocityX = pong.velocityX * -1
                 pong.velocityY = 25 * l2Speed
+                randomAIOffset.up = random(0, 25)
+                randomAIOffset.down = random(0, 25)
             else:
-                gameEnded = 2
+                gameEnded = 1
 
         if pong.x == 15:
             if l1 - 3 <= pong.y and l1 + 28 >= pong.y: 
                 pong.velocityX = pong.velocityX * -1
                 pong.velocityY = 25 * l1Speed
             else:
-                gameEnded = 1
+                gameEnded = 2
     else:
         window.write(50, 4, "Player {gameEnded} won!!")
         window.write(20, 24, "Press enter to retry.")
