@@ -1,0 +1,45 @@
+# Passwords, keys and checks. Part of Kurz's standard library: a program gets the functions it uses, without a use line.
+
+# A password made safe to keep, such as in a table: never keep the password itself. Each call gives other text,
+# because each has its own random salt. It takes most of a second, on purpose, so that guessing passwords is slow.
+hash_password(password: text) = kurz_hash_password(password)
+
+# Whether a password is the one that hash_password was given. Also takes Django's pbkdf2_sha256 passwords.
+check_password(password: text, saved: text) = kurz_check_password(password, saved)
+
+# The same two without waiting, for a server that has others to answer meanwhile:
+# answer_later(start_check_password(given, saved), right => if right: page("Welcome") else: page("Wrong"))
+start_hash_password(password: text) = Hashing(kurz_password_start(password, "", 1))
+start_check_password(password: text, saved: text) = PasswordCheck(kurz_password_start(password, saved, 0))
+
+model Hashing:
+    number: int
+    kept: [text] = []
+
+    # Whether answer() can be called without waiting
+    is_done(): bool = kept.length > 0 or kurz_password_ended(number)
+
+    # What hash_password gives
+    answer(): text =
+        if not kept: kept.add(kurz_password_answer(number))
+        kept[0]
+
+model PasswordCheck:
+    number: int
+    kept: [bool] = []
+
+    is_done(): bool = kept.length > 0 or kurz_password_ended(number)
+
+    # Whether the password is right
+    answer(): bool =
+        if not kept: kept.add(kurz_password_answer(number) == "right")
+        kept[0]
+
+# 43 random letters that nobody can guess, for session keys, links in emails and the like
+secret() = kurz_secret()
+
+# A fingerprint of text, 64 letters from 0 to f
+sha256(text: text) = kurz_sha256(text)
+
+# A fingerprint that also needs the key, to check that text comes from someone who knows it (HMAC-SHA256)
+hmac(key: text, text: text) = kurz_hmac(key, text)

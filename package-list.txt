@@ -1,0 +1,2 @@
+# The list of packages moved to https://github.com/kurz-lang/libraries. Older versions of Kurz still read this file,
+# but cannot get packages from there: that needs a newer Kurz.

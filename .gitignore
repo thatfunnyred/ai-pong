@@ -1,0 +1,19 @@
+__pycache__/
+*.exe
+!/kurz.exe
+*.pdb
+/tools/
+/cache/
+/kurz
+/kurz.new
+/compiler/kurz
+/compiler/kurz-*
+*.db
+node_modules/
+# Other repositories of kurz-lang, which work from inside this folder
+/benchmark/
+/examples/
+/libs/
+/nvim/
+/raycast/
+/vscode/

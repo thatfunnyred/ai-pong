@@ -1,0 +1,32 @@
+# Maths, part of the standard library: a program gets the functions it uses, without a use line. PI is built into
+# the compiler, because the main program of a library does not run.
+
+# The square root: sqrt(9) is 3.0
+sqrt(x) = kurz_sqrt(float(x))
+
+# x to the power y: power(2, 10) is 1024.0. It fails if there is no such number, as for power(-1, 0.5), or if it is too large.
+power(x, y) = kurz_power(float(x), float(y))
+
+# The size of a number without its sign: abs(-3) is 3, abs(-2.5) is 2.5
+abs(x) = if x <= 0: 0 - x else: x
+
+# The nearest whole number, with halves away from zero: round(2.5) is 3, round(-2.5) is -3
+round(x) = kurz_round(float(x))
+
+# The whole number at or below: floor(2.7) is 2, floor(-2.7) is -3
+floor(x) = kurz_floor(float(x))
+
+# The whole number at or above: ceil(2.1) is 3
+ceil(x) = kurz_ceil(float(x))
+
+# Angles are in radians: sin(PI / 2) is 1.0
+sin(x) = kurz_sin(float(x))
+cos(x) = kurz_cos(float(x))
+tan(x) = kurz_tan(float(x))
+
+# The angle from (0, 0) to a point, from -PI to PI. y comes first, as in other languages: atan2(1, 0) is PI / 2
+atan2(y, x) = kurz_atan2(float(y), float(x))
+
+# The natural logarithm, and e to the power x
+log(x) = kurz_log(float(x))
+exp(x) = kurz_exp(float(x))

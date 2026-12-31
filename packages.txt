@@ -1,0 +1,2 @@
+# The packages that this project uses, at these versions. "kurz install" gets them all.
+window https://github.com/kurz-lang/libraries//window 6bde41b638260c6d4b14bed9e17960172f54ce28

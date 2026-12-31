@@ -1,0 +1,171 @@
+# Web servers and asking other servers. Part of Kurz's standard library: a program that uses serve(...), page(...),
+# fetch(...), send(...), file(...), redirect(...), Request, Response or Upload gets the parts of this file that it needs,
+# without a use line.
+
+# What a visitor asks for. values holds the parts of the address for each :name in the route. form holds what a form
+# sent, and files the files that came with it. address is that of the visitor's computer, such as "203.0.113.7", or that
+# of a proxy in front of the server.
+model Request:
+    method: text
+    path: text
+    text: text
+    values: {text: text}
+    query: {text: text}
+    headers: {text: text}
+    id: int = 0
+    cookies: {text: text} = {}
+    form: {text: text} = {}
+    files: [Upload] = []
+    address: text = ""
+
+# A file that came with a request: field is the name of the form field, name the name of the file
+model Upload:
+    field: text
+    name: text
+    type: text
+    size: int
+    place: text
+
+    # Keeps the file: upload.save("photos/{secret()}.png"). Only while the request is answered.
+    save(path: text) = kurz_save_upload(place, path)
+
+# The answer to a request, or what another server answers
+model Response:
+    status: int
+    text: text = ""
+    headers: {text: text} = {}
+    file: text = ""
+    channel: text = ""
+    is_ready = []       # these two are for answer_later
+    finish = []
+
+    # Asks the browser to keep a cookie and send it with each request: redirect("/").cookie("session", key).
+    # Only this site can read it, scripts on the page cannot. .cookie("session", "", 0) takes it away. The value can
+    # be any text.
+    cookie(name: text, value: text, days = 30) =
+        if not name or ["=", ";", ",", " ", "\"", "\\", "%"].any(x => name.has(x)):
+            fail("the name of a cookie cannot be empty or hold = ; , % spaces or quotes")
+        # a line break would start another cookie
+        if name.any(it.code() < 32 or it.code() == 127): fail("the name of a cookie cannot hold line breaks, tabs or other control characters")
+        line := "{name}={kurz_cookie_value(value)}; Path=/; Max-Age={days * 86400}; HttpOnly; SameSite=Lax"
+        old := self.headers.get("Set-Cookie", "")
+        self.headers["Set-Cookie"] = if old: "{old}\n{line}" else: line
+        self
+
+# Answers visitors on this port, for ever. routes: a map from "GET /path" to a function that is given the Request.
+# "GET /files/*path" takes the rest of the address. "EVERY 10 minutes" runs a job between requests. The address
+# "0.0.0.0" lets other computers in.
+serve(port: int, routes, address = "127.0.0.1") =
+    kurz_routes(routes)
+    kurz_open(port, address)
+    # the answers that come later: their numbers, and what looks whether they are there and what makes them
+    numbers: [int] = []
+    looks := []
+    makes := []
+    while true:
+        request: Request = kurz_next(routes.keys(), numbers.length)
+        if request.method != "":
+            action := routes[kurz_route()]
+            try:
+                answer: Response = kurz_reply(action(request))
+                if answer.finish.length > 0:
+                    looks.add_all(answer.is_ready)
+                    makes.add_all(answer.finish)
+                    numbers.add(kurz_wait_start())
+                else: kurz_answer(answer)
+            catch:
+                kurz_problem()
+        i := 0
+        while i < numbers.length:
+            look := looks[i]
+            if not look(0):
+                i += 1
+            else:
+                make := makes[i]
+                looks.remove_at(i)
+                makes.remove_at(i)
+                kurz_wait_end(numbers.remove_at(i))
+                try:
+                    made: Response = make(0, 0)
+                    if made.finish.length > 0:
+                        looks.add_all(made.is_ready)
+                        makes.add_all(made.finish)
+                        numbers.add(kurz_wait_start())
+                    else: kurz_answer(made)
+                catch:
+                    kurz_problem()
+
+# For an answer that needs something slow, such as another website or a password: the server answers others meanwhile.
+# work is what start_fetch, start_send, start_check_password or start_hash_password gives, or anything with is_done() and
+# answer(). action gets its answer, and gives what a route gives, also another answer_later:
+#
+#     "GET /weather" = request => answer_later(start_fetch(address), found => page(found.text))
+#
+# Files that came with the request are gone when action runs; save them before.
+answer_later(work, action) =
+    if not kurz_can_wait(): return kurz_reply(action(work.answer()))
+    Response(0, "", {}, "", "", [x => work.is_done()], [(x, y) => kurz_reply(action(work.answer()))])
+
+# Lets pages from another site ask this server, such as a front end on its own address: allow_origin("https://myapp.com"),
+# or allow_origin("*") for every site. Call it before serve, once for each site.
+allow_origin(origin: text) = kurz_allow_origin(origin)
+
+# Makes serve speak HTTPS, with a certificate and its key in PEM files, such as from Let's Encrypt:
+# use_https("fullchain.pem", "privkey.pem"). Call it before serve. It needs OpenSSL 3 on the computer.
+use_https(certificate: text, key: text) = kurz_use_https(certificate, key)
+
+# The server shows each request in the terminal, such as GET /users/1 200 (2 ms); log_requests(false) stops that
+log_requests(on: bool) = kurz_log_requests(if on: 1 else: 0)
+
+# A web page as the answer to a request
+page(html) = Response(200, html, {"Content-Type" = "text/html; charset=utf-8"})
+
+# Text from users, made safe to put into a page: page("<p>{escape_html(comment)}</p>")
+escape_html(text: text) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+
+# A file as the answer, such as a picture: file("public/logo.png"). Its type comes from the end of its name. A path
+# with .. in it is never sent, and a missing file gives 404.
+file(path: text) =
+    if path == "": fail(404, "not found")
+    Response(200, "", {}, path)
+
+# Sends the browser to another address, such as after a form: redirect("/")
+redirect(address: text) = Response(303, "", {"Location" = address})
+
+# Keeps the connection open, so that the page hears what happens on the server without asking again and again. As the
+# answer to a request: "GET /news" = request => listen("news"). In the page, new EventSource("/news") reads it; the
+# package live does that without JavaScript of your own. Check first whether the visitor may hear this channel.
+listen(channel: text) =
+    if channel == "": fail("listen needs the name of a channel, such as listen(\"news\")")
+    Response(200, "", {"Content-Type" = "text/event-stream; charset=utf-8", "Cache-Control" = "no-store", "X-Accel-Buffering" = "no"}, "", channel)
+
+# Sends text to everyone who listens to this channel now, and gives how many they are: publish("news", "It rains")
+publish(channel: text, text: text) = kurz_publish(channel, text)
+
+# Asks another server for a page: fetch("https://example.com").text
+fetch(url, headers: {text: text} = {}) = send("GET", url, "", headers)
+
+# Sends text to another server: send("POST", url, to_json(order))
+send(method, url, body, headers: {text: text} = {}) =
+    answer: Response = kurz_send(method, url, body, headers)
+    answer
+
+# The same without waiting, so that a program can go on meanwhile, such as with a spinner:
+#
+#     loading := start_fetch("https://example.com")
+#     while not loading.is_done(): ...
+#     print(loading.answer().text)
+start_fetch(url, headers: {text: text} = {}) = start_send("GET", url, "", headers)
+start_send(method, url, body, headers: {text: text} = {}) = Loading(kurz_send_start(method, url, body, headers))
+
+model Loading:
+    number: int
+    kept: [Response] = []
+
+    # Whether answer() can be called without waiting
+    is_done(): bool = kept.length > 0 or kurz_send_ended(number)
+
+    # The Response, as fetch and send give it. If the server could not be reached, this is where the program fails.
+    answer(): Response =
+        if not kept: kept.add(kurz_send_answer(number))
+        kept[0]
