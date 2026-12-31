@@ -14,6 +14,7 @@ l1 := 100
 l2 := 100
 
 moveSpeed := 150
+ballSpeedMultiplier := 1
 l1Speed := 0
 l2Speed := 0
 
@@ -48,34 +49,39 @@ while window.next():
 
         if pong.x == WIDTH - 15:
             if l2 - 3 <= pong.y and l2 + 28 >= pong.y: 
-                pong.velocityX = pong.velocityX * -1
-                pong.velocityY = 25 * l2Speed
+                ballSpeedMultiplier += 0.005
+
+                pong.velocityX = pong.velocityX * -ballSpeedMultiplier
+                pong.velocityY = 25 * l2Speed * ballSpeedMultiplier
+
                 randomAIOffset.up = random(0, 25)
                 randomAIOffset.down = random(0, 25)
+
             else:
                 gameEnded = 1
 
         if pong.x == 15:
             if l1 - 3 <= pong.y and l1 + 28 >= pong.y: 
-                pong.velocityX = pong.velocityX * -1
-                pong.velocityY = 25 * l1Speed
+                ballSpeedMultiplier += 0.005
+
+                pong.velocityX = pong.velocityX * -ballSpeedMultiplier
+                pong.velocityY = 25 * l1Speed * ballSpeedMultiplier
             else:
                 gameEnded = 2
     else:
         window.write(50, 4, "Player {gameEnded} won!!")
         window.write(20, 24, "Press enter to retry.")
 
-        if window.is_held("enter"): 
-            pong = Pong(WIDTH/2, HEIGHT/2, 100, 0)
-
-            l1 = 100
-            l2 = 100
-
-            l1Speed = 0
-            l2Speed = 0
-
-            gameEnded = 0
-
+    if window.is_held("enter"): 
+        pong = Pong(WIDTH/2, HEIGHT/2, 100, 0)
+        
+        l1 = 100
+        l2 = 100
+        
+        l1Speed = 0
+        l2Speed = 0
+        
+        gameEnded = 0
 
     window.box(5, l1, 10, 25, "white")
     window.box(WIDTH - 15, l2, 10, 25, "white")
