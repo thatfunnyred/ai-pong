@@ -1,13 +1,19 @@
 use window
 
+# default window size, changing this doesn't cause 
+# the game to break
 HEIGHT := 150
 WIDTH := 200
 
+# open the window with the window API
 window := open_window("AI-PONG", WIDTH, HEIGHT, scale = 2)
 
+# models to represent the pong
 model Pong(x: float, y: float, velocityX: float, velocityY: float)
+# vector2 to define upper and lower bound of AI pong collide space
 model AIOffset(up: float, down: float)
 
+# definition of game variables
 pong := Pong(WIDTH/2, HEIGHT/2, 100, 0)
 
 l1 := 100
@@ -22,18 +28,33 @@ randomAIOffset := AIOffset(0, 0)
 
 gameEnded := 0
 
+# runs forever, works like update() per frame
 while window.next():
+
+    # define deltatime -> time taken to load the current frame
     deltaTime := window.seconds()
+
+    # clear the entire screen to redraw everything
     window.clear("black")
 
+    # check if the game has ended and someone won
     if gameEnded == 0:
+
+        # check for key presses w, s and move the bar accordingly
         if window.is_held("w"):
+
+            # set the active speed of the bar
             l1Speed = -1
             l1 = max(0, l1 - moveSpeed * deltaTime)
         if window.is_held("s"): 
+
+            # set the active speed of the bar
             l1Speed = 1
             l1 = min(HEIGHT - 25, l1 + moveSpeed * deltaTime)
-            
+        
+        # calculate the move for the ai,
+        # by checking out if the pong is inside the Y bounds
+        # if not then move the bar accordingly
         if pong.y < l2 + 25 - (randomAIOffset.up): 
             l2Speed = -1
             l2 = max(0, l2 - moveSpeed * deltaTime)
@@ -41,13 +62,20 @@ while window.next():
             l2Speed = 1
             l2 = min(HEIGHT - 25, l2 + moveSpeed * deltaTime)
 
+        # pong movement mechanic, moves the pong every frame with the current velocity
         pong.x = max(15, min(WIDTH - 15, pong.x + pong.velocityX * deltaTime))
         pong.y = max(3, min(HEIGHT - 3, pong.y + pong.velocityY * deltaTime))
 
+        # checks if the pong hit the upper or lower bound of the screen
+        # switches Y velocity if it did
         if pong.y == 3 or pong.y == HEIGHT - 3:
             pong.velocityY *= -1 
 
+        # check if the pong is at the AI's side
         if pong.x == WIDTH - 15:
+
+            # check if the pong is hitting the bar,
+            # if not then player 1 won, else bounce it back
             if l2 - 3 <= pong.y and l2 + 28 >= pong.y: 
                 ballSpeedMultiplier += 0.005
 
@@ -60,7 +88,11 @@ while window.next():
             else:
                 gameEnded = 1
 
+        # check if the pong is at the Player's side
         if pong.x == 15:
+
+            # check if the pong is hitting the bar,
+            # if not then player 2 won, else bounce it back
             if l1 - 3 <= pong.y and l1 + 28 >= pong.y: 
                 ballSpeedMultiplier += 0.005
 
@@ -68,11 +100,17 @@ while window.next():
                 pong.velocityY = 25 * l1Speed * ballSpeedMultiplier
             else:
                 gameEnded = 2
+
+    # if the game has ended, write out who won the game,
+    # and a hint to how to restart the game
     else:
         window.write(50, 4, "Player {gameEnded} won!!")
         window.write(20, 24, "Press enter to retry.")
 
+    # check if enter is pressed, reset the game if true
     if window.is_held("enter"): 
+
+        # reset all the variables
         pong = Pong(WIDTH/2, HEIGHT/2, 100, 0)
         
         l1 = 100
@@ -83,14 +121,7 @@ while window.next():
         
         gameEnded = 0
 
+    # draw the graphics on the window for the game view
     window.box(5, l1, 10, 25, "white")
     window.box(WIDTH - 15, l2, 10, 25, "white")
     window.circle(pong.x, pong.y, 3, "white")
-
-if gameEnded == 1: window.write(4, 4, "Player 1 won!!")
-elif gameEnded == -1: window.write(4, 4, "Player 2 won!!")
-
-closed := false
-
-while window.next() and closed != true:
-    if window.is_held("*"): closed = true    
